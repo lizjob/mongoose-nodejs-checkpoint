@@ -1,6 +1,6 @@
-# User Management REST API
+# Perople Management REST API
 
-A complete REST API built with Node.js, Express.js, and Mongoose for user management operations.
+A complete REST API built with Node.js, Express.js, and Mongoose for people management operations.
 
 ## 📁 Project Structure
 
@@ -9,8 +9,9 @@ project-root/
 ├── config/
 │   └── .env                 # Environment variables
 ├── models/
-│   └── User.js             # User schema and model
+│   └── Person.js             # Person schema and model
 ├── server.js               # Main server file with routes
+├── db.js                   # Database connection setup
 ├── package.json            # Project dependencies
 └── README.md              # Project documentation
 ```
@@ -48,73 +49,18 @@ npm start
 
 ### Base URL
 ```
-http://localhost:5000
-```
 
-### Available Routes
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | API welcome message and documentation |
-| GET | `/users` | Get all users |
-| POST | `/users` | Create a new user |
-| PUT | `/users/:id` | Update user by ID |
-| DELETE | `/users/:id` | Delete user by ID |
-
-## 📝 User Schema
-
-The User model includes the following fields:
+## 📝 Person Schema
+The Person model includes the following fields:
 
 ```javascript
 {
-  firstName: String (required, max 50 chars)
-  lastName: String (required, max 50 chars)
-  email: String (required, unique, validated)
+  name: String (required, max 50 chars)
   age: Number (optional, 1-120)
-  phone: String (optional, validated format)
-  address: String (optional, max 200 chars)
+  favoriteFoods: [String] (optional)
   createdAt: Date (auto-generated)
   updatedAt: Date (auto-generated)
 }
-```
-
-## 🧪 Testing with Postman
-
-### 1. GET All Users
-```
-GET http://localhost:5000/users
-```
-
-### 2. CREATE New User
-```
-POST http://localhost:5000/users
-Content-Type: application/json
-
-{
-  "firstName": "John",
-  "lastName": "Doe",
-  "email": "john.doe@example.com",
-  "age": 25,
-  "phone": "+1234567890",
-  "address": "123 Main St, City, Country"
-}
-```
-
-### 3. UPDATE User by ID
-```
-PUT http://localhost:5000/users/USER_ID_HERE
-Content-Type: application/json
-
-{
-  "firstName": "Jane",
-  "lastName": "Smith",
-  "age": 30
-}
-```
-
-### 4. DELETE User by ID
-```
-DELETE http://localhost:5000/users/USER_ID_HERE
 ```
 
 ## ⚙️ Environment Variables
