@@ -1,278 +1,169 @@
-// Load environment variables from .env file
-require('dotenv').config({ path: './config/.env' });
+// MongoDB and Mongoose Implementation
+// This file contains all the required database operations as per the checkpoint instructions
 
-// Import required packages
-const express = require('express');
-const mongoose = require('mongoose');
+// Import required dependencies
+const Person = require('./models/Person');
+require('./db');
+require('dotenv').config();
 
-// Import the User model
-const User = require('./models/User');
+// 1. Create and Save a Record of a Model
+// Function to create and save a single person document
+const createAndSavePerson = (done) => {
+  // Create a new person instance using the constructor
+  const person = new Person({
+    name: "John Doe",
+    age: 25,
+    favoriteFoods: ["pizza", "sushi", "tacos"]
+  });
 
-// Create Express application instance
-const app = express();
-
-// Set port from environment variable or default to 5000
-const PORT = process.env.PORT || 5000;
-
-// Middleware to parse JSON requests
-app.use(express.json());
-
-// Middleware to parse URL-encoded requests
-app.use(express.urlencoded({ extended: true }));
-
-// Connect to MongoDB database
-const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error('Error connecting to MongoDB:', error.message);
-    process.exit(1);
-  }
+  // Save the person document to the database
+  person.save(function(err, data) {
+    if (err) return done(err);
+    done(null, data); // Pass the saved document to the callback
+  });
 };
 
-// Initialize database connection
-connectDB();
-
-// Welcome route for API
-app.get('/', (req, res) => {
-  res.json({
-    message: 'Welcome to User Management REST API',
-    version: '1.0.0',
-    endpoints: {
-      'GET /users': 'Get all users',
-      'POST /users': 'Create a new user',
-      'PUT /users/:id': 'Update user by ID',
-      'DELETE /users/:id': 'Delete user by ID'
-    }
+// 2. Create Many Records with model.create()
+// Function to create multiple people at once using an array
+const createManyPeople = (arrayOfPeople, done) => {
+  // Use Model.create() to save multiple documents at once
+  Person.create(arrayOfPeople, function(err, people) {
+    if (err) return done(err);
+    done(null, people); // Return the array of created documents
   });
-});
+};
 
-// ===============================
-// REST API ROUTES FOR USER CRUD
-// ===============================
-
-// GET: RETURN ALL USERS
-app.get('/users', async (req, res) => {
-  try {
-    // Retrieve all users from database using mongoose find method
-    const users = await User.find();
-    
-    // Return success response with all users
-    res.status(200).json({
-      success: true,
-      count: users.length,
-      message: 'Users retrieved successfully',
-      data: users
-    });
-  } catch (error) {
-    // Handle any errors that occur during database operation
-    console.error('Error fetching users:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Server error while fetching users',
-      error: error.message
-    });
-  }
-});
-
-// POST: ADD A NEW USER TO THE DATABASE
-app.post('/users', async (req, res) => {
-  try {
-    // Extract user data from request body
-    const { firstName, lastName, email, age, phone, address } = req.body;
-    
-    // Create new user instance using mongoose model
-    const newUser = new User({
-      firstName,
-      lastName,
-      email,
-      age,
-      phone,
-      address
-    });
-    
-    // Save the new user to database
-    const savedUser = await newUser.save();
-    
-    // Return success response with created user data
-    res.status(201).json({
-      success: true,
-      message: 'User created successfully',
-      data: savedUser
-    });
-  } catch (error) {
-    // Handle validation errors and other database errors
-    console.error('Error creating user:', error);
-    
-    if (error.name === 'ValidationError') {
-      // Handle mongoose validation errors
-      const validationErrors = Object.values(error.errors).map(err => err.message);
-      return res.status(400).json({
-        success: false,
-        message: 'Validation error',
-        errors: validationErrors
-      });
-    }
-    
-    if (error.code === 11000) {
-      // Handle duplicate email error
-      return res.status(400).json({
-        success: false,
-        message: 'Email already exists. Please use a different email.',
-        error: 'Duplicate email'
-      });
-    }
-    
-    // Handle other server errors
-    res.status(500).json({
-      success: false,
-      message: 'Server error while creating user',
-      error: error.message
-    });
-  }
-});
-
-// PUT: EDIT A USER BY ID
-app.put('/users/:id', async (req, res) => {
-  try {
-    // Get user ID from request parameters
-    const userId = req.params.id;
-    
-    // Extract updated user data from request body
-    const updateData = req.body;
-    
-    // Find user by ID and update with new data using mongoose method
-    // { new: true } returns the updated document
-    // { runValidators: true } ensures validation rules are applied
-    const updatedUser = await User.findByIdAndUpdate(
-      userId, 
-      updateData, 
-      { 
-        new: true, 
-        runValidators: true 
-      }
-    );
-    
-    // Check if user exists
-    if (!updatedUser) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found with the provided ID'
-      });
-    }
-    
-    // Return success response with updated user data
-    res.status(200).json({
-      success: true,
-      message: 'User updated successfully',
-      data: updatedUser
-    });
-  } catch (error) {
-    // Handle errors during update operation
-    console.error('Error updating user:', error);
-    
-    if (error.name === 'ValidationError') {
-      // Handle mongoose validation errors
-      const validationErrors = Object.values(error.errors).map(err => err.message);
-      return res.status(400).json({
-        success: false,
-        message: 'Validation error',
-        errors: validationErrors
-      });
-    }
-    
-    if (error.name === 'CastError') {
-      // Handle invalid ObjectId format
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid user ID format'
-      });
-    }
-    
-    if (error.code === 11000) {
-      // Handle duplicate email error
-      return res.status(400).json({
-        success: false,
-        message: 'Email already exists. Please use a different email.',
-        error: 'Duplicate email'
-      });
-    }
-    
-    // Handle other server errors
-    res.status(500).json({
-      success: false,
-      message: 'Server error while updating user',
-      error: error.message
-    });
-  }
-});
-
-// DELETE: REMOVE A USER BY ID
-app.delete('/users/:id', async (req, res) => {
-  try {
-    // Get user ID from request parameters
-    const userId = req.params.id;
-    
-    // Find user by ID and remove using mongoose method
-    const deletedUser = await User.findByIdAndDelete(userId);
-    
-    // Check if user exists
-    if (!deletedUser) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found with the provided ID'
-      });
-    }
-    
-    // Return success response confirming deletion
-    res.status(200).json({
-      success: true,
-      message: 'User deleted successfully',
-      data: deletedUser
-    });
-  } catch (error) {
-    // Handle errors during delete operation
-    console.error('Error deleting user:', error);
-    
-    if (error.name === 'CastError') {
-      // Handle invalid ObjectId format
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid user ID format'
-      });
-    }
-    
-    // Handle other server errors
-    res.status(500).json({
-      success: false,
-      message: 'Server error while deleting user',
-      error: error.message
-    });
-  }
-});
-
-// Handle undefined routes (404 error)
-app.use('*', (req, res) => {
-  res.status(404).json({
-    success: false,
-    message: `Route ${req.originalUrl} not found`
+// 3. Use model.find() to Search Your Database
+// Function to find all people with a specific name
+const findPeopleByName = (personName, done) => {
+  // Find all documents where name matches the given parameter
+  Person.find({ name: personName }, function(err, personFound) {
+    if (err) return done(err);
+    done(null, personFound); // Return array of matching documents
   });
-});
+};
 
-// Global error handler middleware
-app.use((error, req, res, next) => {
-  console.error('Unhandled error:', error);
-  res.status(500).json({
-    success: false,
-    message: 'Internal server error',
-    error: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong'
+// 4. Use model.findOne() to Return a Single Matching Document
+// Function to find one person who has a specific food in favorites
+const findOneByFood = (food, done) => {
+  // Find one person whose favoriteFoods array contains the specified food
+  Person.findOne({ favoriteFoods: food }, function(err, data) {
+    if (err) return done(err);
+    done(null, data); // Return the first matching document
   });
-});
+};
 
-// Start the server and listen on specified port
-app.listen(PORT, () => {
-  console.log(`🚀 Server is running on port ${PORT}`);
-  console.log(`📱 API URL: http://localhost:${PORT}`);
-  console.log(`🔗 Test your API endpoints using Postman or any HTTP client`);
+// 5. Use model.findById() to Search Your Database By _id
+// Function to find a person by their unique MongoDB _id
+const findPersonById = (personId, done) => {
+  // Find document by its unique _id field
+  Person.findById(personId, function(err, data) {
+    if (err) return done(err);
+    done(null, data); // Return the document with matching _id
+  });
+};
+
+// 6. Perform Classic Updates by Running Find, Edit, then Save
+// Function to find a person by ID, add "hamburger" to favorites, then save
+const findEditThenSave = (personId, done) => {
+  // First find the person by ID
+  Person.findById(personId, function(err, person) {
+    if (err) return done(err);
+    
+    // Add "hamburger" to the favoriteFoods array
+    person.favoriteFoods.push("hamburger");
+    
+    // Mark the field as modified (important for Mixed types)
+    person.markModified('favoriteFoods');
+    
+    // Save the updated document
+    person.save(function(err, updatedPerson) {
+      if (err) return done(err);
+      done(null, updatedPerson); // Return the updated document
+    });
+  });
+};
+
+// 7. Perform New Updates on a Document Using model.findOneAndUpdate()
+// Function to find person by name and update their age to 20
+const findAndUpdate = (personName, done) => {
+  // Find person by name and update age field
+  Person.findOneAndUpdate(
+    { name: personName }, // Search criteria
+    { age: 20 }, // Update operation
+    { new: true }, // Return updated document instead of original
+    function(err, updatedDoc) {
+      if (err) return done(err);
+      done(null, updatedDoc); // Return the updated document
+    }
+  );
+};
+
+// 8. Delete One Document Using model.findByIdAndRemove
+// Function to delete a person by their _id
+const removeById = (personId, done) => {
+  // Remove document by _id and return the removed document
+  Person.findByIdAndRemove(personId, function(err, removedDoc) {
+    if (err) return done(err);
+    done(null, removedDoc); // Return the removed document
+  });
+};
+
+// 9. Delete Many Documents with model.remove()
+// Function to delete all people named "Mary"
+const removeManyPeople = (done) => {
+  // Remove all documents where name equals "Mary"
+  Person.remove({ name: "Mary" }, function(err, result) {
+    if (err) return done(err);
+    done(null, result); // Return operation result object
+  });
+};
+
+// 10. Chain Search Query Helpers to Narrow Search Results
+// Function to find people who like burritos with chained query operations
+const queryChain = (done) => {
+  // Chain multiple query operations together
+  Person.find({ favoriteFoods: "burritos" }) // Find people who like burritos
+    .sort({ name: 1 }) // Sort by name in ascending order
+    .limit(2) // Limit results to 2 documents
+    .select('-age') // Hide the age field (exclude it)
+    .exec(function(err, data) { // Execute the chained query
+      if (err) return done(err);
+      done(null, data); // Return the filtered and sorted results
+    });
+};
+
+// Export all functions for testing and use in other modules
+module.exports = {
+  Person,
+  createAndSavePerson,
+  createManyPeople,
+  findPeopleByName,
+  findOneByFood,
+  findPersonById,
+  findEditThenSave,
+  findAndUpdate,
+  removeById,
+  removeManyPeople,
+  queryChain
+};
+
+// Example usage and testing (uncomment to run)
+/*
+// Example data for testing createManyPeople function
+const arrayOfPeople = [
+  { name: "Alice Johnson", age: 28, favoriteFoods: ["burritos", "salad"] },
+  { name: "Bob Smith", age: 32, favoriteFoods: ["pizza", "burritos"] },
+  { name: "Mary Wilson", age: 24, favoriteFoods: ["pasta", "ice cream"] },
+  { name: "Mary Davis", age: 30, favoriteFoods: ["sushi", "chocolate"] }
+];
+
+// Test the createManyPeople function
+createManyPeople(arrayOfPeople, (err, data) => {
+  if (err) console.log("Error:", err);
+  else console.log("Created people:", data);
 });
+*/
+
+// 11. Close the Mongoose connection when done (optional)
+// mongoose.connection.close();
